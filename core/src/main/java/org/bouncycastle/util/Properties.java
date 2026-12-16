@@ -33,6 +33,16 @@ public class Properties
     public static final String X509_SGP22_NAME_CONSTRAINTS = "org.bouncycastle.x509.sgp22_name_constraints";
 
     /**
+     * If set to "true", the BC CertPath validator, X509RevocationChecker and both PKIXCertPathReviewer
+     * classes (and so SignedMailValidator, which uses the pkix one by default) will attempt to
+     * download CRLs over the network using URIs from each certificate's CRL Distribution Points
+     * extension when no PKIXCRLStore on the supplied PKIXParameters can satisfy the lookup.
+     * Default (unset / "false") preserves the legacy behaviour of relying entirely on caller-supplied
+     * CertStore / PKIXCRLStore registrations. Read via {@link #isOverrideSet(String)}.
+     */
+    public static final String X509_ENABLE_CRLDP = "org.bouncycastle.x509.enableCRLDP";
+
+    /**
      * Fall back to the legacy lenient parsing of rfc822Name values in X.509 name-constraint checks. By
      * default the validator is strict about rfc822Name conformance; today that means a tested rfc822Name
      * with more than one '@' is rejected as ambiguous when email constraints apply (RFC 5321 sec. 4.1.2
