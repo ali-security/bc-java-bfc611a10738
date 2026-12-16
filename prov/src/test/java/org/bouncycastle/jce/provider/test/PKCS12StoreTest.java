@@ -2573,6 +2573,53 @@ public class PKCS12StoreTest
         }
     }
 
+    /*
+     * The PBKDF2 keyLength of a PBMAC1 MacData arrives in the not-yet-verified PFX beside the
+     * (already bounded) iteration count and sizes the MAC key derivation, so it has to be bounded
+     * before deriving as well; 268435456 also makes keyLength * 8 overflow to a negative bit count,
+     * which previously escaped as a NegativeArraySizeException.
+     */
+    private void testPBMac1KeyLengthBound()
+        throws Exception
+    {
+        BigInteger[] badLengths = new BigInteger[]{
+            BigInteger.valueOf(1025),
+            BigInteger.valueOf(268435456),
+            BigInteger.ZERO
+        };
+        String[] expectedMessages = new String[]{
+            "keyLength 1025 greater than 1024",
+            "keyLength 268435456 greater than 1024",
+            "keyLength must be positive"
+        };
+
+        for (int i = 0; i != badLengths.length; i++)
+        {
+            PBMAC1Params pbmac1Params = new PBMAC1Params(
+                new AlgorithmIdentifier(PKCSObjectIdentifiers.id_PBKDF2, new DERSequence(new ASN1Encodable[]{
+                    new DEROctetString(new byte[16]),
+                    new ASN1Integer(1),
+                    new ASN1Integer(badLengths[i]),
+                    new AlgorithmIdentifier(PKCSObjectIdentifiers.id_hmacWithSHA256, DERNull.INSTANCE)})),
+                new AlgorithmIdentifier(PKCSObjectIdentifiers.id_hmacWithSHA256, DERNull.INSTANCE));
+
+            byte[] pfx = createIterationCountPfx(
+                createMacData(new AlgorithmIdentifier(PKCSObjectIdentifiers.id_PBMAC1, pbmac1Params), 32, BigInteger.ONE), null);
+
+            try
+            {
+                KeyStore store = KeyStore.getInstance("PKCS12", BC);
+
+                store.load(new ByteArrayInputStream(pfx), passwd);
+                fail("PBMAC1 keyLength " + badLengths[i] + " not rejected");
+            }
+            catch (IOException e)
+            {
+                isTrue("unexpected message: " + e.getMessage(), e.getMessage().indexOf(expectedMessages[i]) >= 0);
+            }
+        }
+    }
+
     private void checkIterationCountRejected(StringBuffer accepted, String expected, String label, byte[] pfx)
     {
         try
@@ -2915,6 +2962,7 @@ public class PKCS12StoreTest
         testPKCS12StoreFriendlyName();
         testIterationCount();
         testIterationCountDefaultLimit();
+        testPBMac1KeyLengthBound();
         testPBMac1PBKdf2();
         testPKCS12Store();
         testGOSTStore();
